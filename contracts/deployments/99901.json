@@ -1,0 +1,53 @@
+{
+  "chainId": 99901,
+  "deployer": "0x8990db00d556506e25514d9ebca70e7dbdbb951c",
+  "addresses": {
+    "PortFactory": "0x54171ad0feabf717137d7b4033e5faab477aa011",
+    "PortRegistry": "0xc5b286b32a6f1ea9465729c1ef828b8698fd0666",
+    "PortLens": "0x9a5c94e17292fe3af273c185427cad4d5cee2fdb",
+    "Port": "0x93995bd8b4fe34c9aeb27ecc6a31a611c4004837"
+  },
+  "block": 22347567,
+  "transactions": {
+    "PortFactory": {
+      "hash": "0x298da4c01ec925bff196f28ae95c7986facf8724f7e329c3e42378d4bed1f738",
+      "block": 22347538,
+      "gasUsed": 3885637
+    },
+    "PortRegistry": {
+      "hash": "0x74b26c34f469781d47b88b93cc602f15a333fc7e6a15c85f7217e55da6d585ac",
+      "block": 22347551,
+      "gasUsed": 807348
+    },
+    "PortLens": {
+      "hash": "0x8b70bdeb1432cdda8da50dc9b2e7d1126cf87e045186b91b911d7a6ea3c429d8",
+      "block": 22347567,
+      "gasUsed": 2202832
+    }
+  },
+  "constructorArgs": {
+    "PortFactory": [
+      "0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65",
+      "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1",
+      "0x0000000000000000000000000000000000000000",
+      "500000000000000000000000"
+    ],
+    "PortRegistry": [
+      "0x54171ad0feabf717137d7b4033e5faab477aa011"
+    ],
+    "PortLens": [
+      "0x54171ad0feabf717137d7b4033e5faab477aa011"
+    ],
+    "Port": [
+      "0x54171ad0feabf717137d7b4033e5faab477aa011",
+      "0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65",
+      "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1"
+    ]
+  },
+  "runtimeSha256": {
+    "PortFactory": "f0df47cc5af6f4f4962288ad890ff1dffbd98075283cf37406fd8786309fc7d0",
+    "Port": "548ed2af3a2e7f43a5bf5c2878751f5915b97c383e79e1e38ae977f05f0756e6",
+    "PortRegistry": "29654ee42bfb76d2dd38978b994945be0e7705efe47ed39923285da255347023",
+    "PortLens": "1ba5ec7beafa493f056672d2b8821e3abbe20bc327116cb108a3e2ffb6db41fa"
+  }
+}

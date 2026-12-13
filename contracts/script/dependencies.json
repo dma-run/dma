@@ -1,0 +1,12 @@
+{
+  "openzeppelin-contracts": {
+    "repository": "OpenZeppelin/openzeppelin-contracts",
+    "revision": "fcbae5394ae8ad52d8e580a3477db99814b9d565",
+    "sha256": "409e363e4da471ea543186d040f0da9825bddd621057d74bf2eb3463da234de9"
+  },
+  "forge-std": {
+    "repository": "foundry-rs/forge-std",
+    "revision": "c29afdd40a82db50a3d3709d324416be50050e5e",
+    "sha256": "9dea24e002d630b3355c0c55eba1df56be3ba060e94536a20e00d676df653e7e"
+  }
+}

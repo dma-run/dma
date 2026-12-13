@@ -1,0 +1,16 @@
+{
+  "packageName": "@dma-run/mcp",
+  "binName": "dma-mcp",
+  "mcpName": "run.dma/mcp",
+  "repositoryUrl": "https://github.com/dma-run/dma",
+  "homepage": "https://dma.run",
+  "dataUrl": "https://dma.run/data/site_data.json",
+  "registryDescription": "Keyless MCP: compile an Elysium dma buy to one USDC address; quote, trace, draft unsigned cancels.",
+  "deployment": {
+    "chainId": null,
+    "factory": null,
+    "impl": null,
+    "registry": null,
+    "lens": null
+  }
+}

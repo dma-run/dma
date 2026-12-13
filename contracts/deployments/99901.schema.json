@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Elysium deployment record",
+  "type": "object",
+  "required": [
+    "chainId",
+    "deployer",
+    "addresses",
+    "block",
+    "transactions",
+    "constructorArgs",
+    "runtimeSha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "chainId": {
+      "const": 99901
+    },
+    "deployer": {
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{40}$"
+    },
+    "addresses": {
+      "type": "object",
+      "required": [
+        "PortFactory",
+        "PortRegistry",
+        "PortLens",
+        "Port"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "PortFactory": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "PortRegistry": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "PortLens": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        },
+        "Port": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{40}$"
+        }
+      }
+    },
+    "block": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "transactions": {
+      "type": "object",
+      "required": [
+        "PortFactory",
+        "PortRegistry",
+        "PortLens"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "PortFactory": {
+          "type": "object",
+          "required": [
+            "hash",
+            "block",
+            "gasUsed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "hash": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{64}$"
+            },
+            "block": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "gasUsed": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "PortRegistry": {
+          "type": "object",
+          "required": [
+            "hash",
+            "block",
+            "gasUsed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "hash": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{64}$"
+            },
+            "block": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "gasUsed": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "PortLens": {
+          "type": "object",
+          "required": [
+            "hash",
+            "block",
+            "gasUsed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "hash": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{64}$"
+            },
+            "block": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "gasUsed": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "constructorArgs": {
+      "type": "object",
+      "required": [
+        "PortFactory",
+        "PortRegistry",
+        "PortLens",
+        "Port"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "PortFactory": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            },
+            {
+              "const": "0x0000000000000000000000000000000000000000"
+            },
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,77})$"
+            }
+          ],
+          "items": false,
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "PortRegistry": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "PortLens": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "Port": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{40}$"
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "runtimeSha256": {
+      "type": "object",
+      "required": [
+        "PortFactory",
+        "PortRegistry",
+        "PortLens",
+        "Port"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "PortFactory": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "PortRegistry": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "PortLens": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "Port": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

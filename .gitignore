@@ -1,0 +1,7 @@
+/contracts/lib/
+/contracts/out/
+/contracts/cache/
+/keeper/out/
+/keeper/cache/
+/mcp/node_modules/
+/mcp/dist/
