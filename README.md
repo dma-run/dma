@@ -6,6 +6,7 @@ Spot buy schedules for Elysium tokens. Each schedule is encoded into the 20-byte
   <a href="https://repo.sourcify.dev/99901/0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011"><img alt="sourcify exact match" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsourcify.dev%2Fserver%2Fv2%2Fcontract%2F99901%2F0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011&query=%24.match&label=sourcify&color=1447E6&labelColor=101214&style=flat"></a>
   <a href="https://elyscan.live/address/0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011"><img alt="Elysium 99901" src="https://img.shields.io/badge/Elysium-99901-1447E6?style=flat&labelColor=101214"></a>
   <a href="contracts/foundry.toml"><img alt="solc 0.8.30" src="https://img.shields.io/badge/solc-0.8.30-6B6860?style=flat&labelColor=101214"></a>
+  <a href="https://www.npmjs.com/package/@dma-run/mcp"><img alt="npm @dma-run/mcp" src="https://img.shields.io/npm/v/@dma-run/mcp?style=flat&color=1447E6&labelColor=101214"></a>
   <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-6B6860?style=flat&labelColor=101214"></a>
 </p>
 
@@ -266,6 +267,10 @@ arguments    PortFactory    0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65, 0xe2e105
 
 `mcp/` is an MCP server for agents: it lists routes, quotes floors through the V4Quoter, compiles a port and its CancelTicket, reads a port's state, and builds an unsigned cancel call. It holds no keys and sends no transactions. [mcp/README.md](mcp/README.md) has the client setup and every tool's inputs.
 
+```sh
+npx -y @dma-run/mcp init      # MCP client configuration for Claude Code, Claude Desktop, Cursor and Codex
+npx -y @dma-run/mcp doctor    # chain id, the four contracts, the route data
+```
 
 From a checkout, with Node 20 or later:
 

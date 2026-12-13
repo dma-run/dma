@@ -9,36 +9,22 @@ An MCP server that lets an agent price, compile and read dma buy orders on Elysi
 
 ## Wire a client
 
-Build the server from a checkout of this repository. It needs Node 20 or later, npm and `jq`. From the repository root:
-
 ```sh
-cd mcp
-# the four addresses from the public deployment record
-jq '{chainId, factory: .addresses.PortFactory, impl: .addresses.Port,
-     registry: .addresses.PortRegistry, lens: .addresses.PortLens}' \
-  ../contracts/deployments/99901.json > deployment.json
-npm ci && npm run build
-# checks the chain, the four contracts and the route data
-DMA_DEPLOYMENT="$PWD/deployment.json" node dist/server.js doctor
-# prints the client configuration
-node dist/server.js init
+npx -y @dma-run/mcp init      # prints the block below for Claude Code (.mcp.json), Claude Desktop and Cursor, then a Codex table
+npx -y @dma-run/mcp doctor    # checks the chain, the four contracts and the route data
 ```
 
-A checkout build has no deployment built in: the server reads the four addresses from a JSON file on every tool call and every `doctor` run, so that file must stay readable at the path in `DMA_DEPLOYMENT`. Without it, `doctor` fails on `Deployment code`, and `dma_compile_port`, `dma_trace` and `dma_build_cancel_calldata` answer `Deployment is not configured.`
-
-`init` prints the same JSON for Claude Code (`.mcp.json`), Claude Desktop (`claude_desktop_config.json`) and Cursor (`.cursor/mcp.json`), with `command` and `args` set to the absolute paths of the Node binary running `init` and of `dist/server.js`. `init` omits `DMA_DEPLOYMENT`; add it under `env`, also as an absolute path, so the client passes it on every start. With the paths shortened to `/path/to`:
+`init` prints the same JSON for Claude Code (`.mcp.json`), Claude Desktop (`claude_desktop_config.json`) and Cursor (`.cursor/mcp.json`):
 
 ```json
 {
   "mcpServers": {
     "dma-mcp": {
-      "command": "/path/to/node",
+      "command": "npx",
       "args": [
-        "/path/to/dma/mcp/dist/server.js"
-      ],
-      "env": {
-        "DMA_DEPLOYMENT": "/path/to/dma/mcp/deployment.json"
-      }
+        "-y",
+        "@dma-run/mcp@0.1.0"
+      ]
     }
   }
 }
@@ -48,9 +34,8 @@ and for Codex (`config.toml`):
 
 ```toml
 [mcp_servers."dma-mcp"]
-command = "/path/to/node"
-args = ["/path/to/dma/mcp/dist/server.js"]
-env = { DMA_DEPLOYMENT = "/path/to/dma/mcp/deployment.json" }
+command = "npx"
+args = ["-y","@dma-run/mcp@0.1.0"]
 ```
 
 `doctor` prints one row per check and exits 1 if any fails: `Chain` (99901), `Latest block`, `Deployment code` (factory, implementation, registry and lens agree with each other, followed by the hash of the 45-byte clone runtime) and `Route data` (how many routes, at which block).
@@ -105,7 +90,7 @@ A malformed call, such as `dma_trace` with neither `address` nor `spec`, returns
 
 | Variable | Default | Use |
 |---|---|---|
-| `DMA_DEPLOYMENT` | none | a JSON file `{chainId, factory, impl, registry, lens}`, such as `mcp/deployment.json` from [Wire a client](#wire-a-client) |
+| `DMA_DEPLOYMENT` | the deployment packed with this version | a JSON file `{chainId, factory, impl, registry, lens}` |
 | `DMA_DATA_URL` | `https://dma.run/data/site_data.json` | route data over HTTP |
 | `DMA_DATA_FILE` | none | route data from a local file, used before `DMA_DATA_URL` |
 | `DMA_RPC_URL` | `https://rpc.elysium.kinetiq.xyz` | first RPC |

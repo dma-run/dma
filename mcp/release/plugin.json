@@ -1,0 +1,14 @@
+{
+  "name": "dma-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for dma on Elysium: quote USDC → HYPE → token routes, compile a buy schedule into one port address, and read it back. No keys, no signing.",
+  "mcpServers": {
+    "dma-mcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@dma-run/mcp@0.1.0"
+      ]
+    }
+  }
+}
