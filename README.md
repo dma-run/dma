@@ -1,176 +1,152 @@
 # dma
 
-Spot buy schedules for Elysium tokens. Each schedule is encoded into the 20-byte CREATE2 address that receives its USDC, and any keeper can carry it out through Uniswap v4.
+A buy order on Robinhood Chain that lives at the hash of its own terms: `PublicOrderSpecV2` fixes a price cap for every slice, the range of deposits it accepts, its deadline and both destinations. CREATE2 folds that struct into a 20-byte port, and one USDG transfer to the port arms it.
+
+[![sourcify](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsourcify.dev%2Fserver%2Fv2%2Fcontract%2F4663%2F0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2&query=%24.match&label=sourcify&style=flat-square&labelColor=24282B&color=1447E6)](https://repo.sourcify.dev/4663/0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2)
+[![solc 0.8.30](https://img.shields.io/badge/solc-0.8.30-6B6860?style=flat-square&labelColor=24282B)](contracts/rhc/foundry.toml)
+[![license MIT](https://img.shields.io/badge/license-MIT-6B6860?style=flat-square&labelColor=24282B)](LICENSE)
+
+| Part | Value |
+|---|---|
+| Chain | Robinhood Chain, ID `4663`, ETH for gas |
+| Input | USDG, 6 decimals, [`0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`](https://robin.etherscan.io/address/0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) |
+| Order | `PublicOrderSpecV2`, 608 bytes plus 288 per leg, 1–24 slices, 1–10 legs |
+| Port | EIP-1167 clone, 45 bytes of code, one per order |
+| Venue | Uniswap v4 `PoolManager`, one `unlock` per slice |
+| Factory | [`0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2`](https://robin.etherscan.io/address/0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2) |
+| Pages | [dma.run](https://dma.run) · [Docs](https://dma.run/#docs) · [X](https://x.com/dma_run) |
 
 <p>
-  <a href="https://repo.sourcify.dev/99901/0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011"><img alt="sourcify exact match" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsourcify.dev%2Fserver%2Fv2%2Fcontract%2F99901%2F0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011&query=%24.match&label=sourcify&color=1447E6&labelColor=101214&style=flat"></a>
-  <a href="https://elyscan.live/address/0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011"><img alt="Elysium 99901" src="https://img.shields.io/badge/Elysium-99901-1447E6?style=flat&labelColor=101214"></a>
-  <a href="contracts/foundry.toml"><img alt="solc 0.8.30" src="https://img.shields.io/badge/solc-0.8.30-6B6860?style=flat&labelColor=101214"></a>
-  <a href="https://www.npmjs.com/package/@dma-run/mcp"><img alt="npm @dma-run/mcp" src="https://img.shields.io/npm/v/@dma-run/mcp?style=flat&color=1447E6&labelColor=101214"></a>
-  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-6B6860?style=flat&labelColor=101214"></a>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dma-port-20-dark.png">
+  <img src=".github/readme/dma-port-20-light.png" width="100%" alt="PORT-20, the address map of one recorded order. Twenty-eight 32-byte words list the encoded spec by byte offset, field and value: version 2, chainId 4663, recipient, refundTo, USDG as the input, a deposit window of 13.86 to 14.00 USDG, a fee budget of 0.05, one slice, a deadline, the cancel hash, a nonce, and one NVDA leg with its price cap and pool key. All 896 bytes run down a blue bus into keccak256, which gives the salt. CREATE2 hashes 85 bytes, 0xff, the factory, the salt and the hash of the init code, and keeps the last 20. They are the port, A8 e1 52 04 10 92 cE 6f C6 81 48 3b 46 C2 E8 Cd d9 CE 4e 61. The order was recorded on a fork and the port must never be funded.">
+</picture>
 </p>
 
-<table>
-<tr><td><b>Site</b></td><td><a href="https://dma.run">dma.run</a></td></tr>
-<tr><td><b>Factory</b></td><td><code>0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011</code> · <a href="#deployed-addresses">the four contracts</a></td></tr>
-<tr><td><b>Input</b></td><td>USDC <code>0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65</code> · gas in HYPE</td></tr>
-<tr><td><b>Agents</b></td><td><a href="mcp/README.md">MCP server</a> · five read and compile tools, no keys</td></tr>
-<tr><td><b>Verify</b></td><td><a href="#reproduce-and-verify">build, test and compare the deployed bytes</a></td></tr>
-</table>
+## 896 bytes in, 20 out
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/bus-overview-dark.png">
-  <img src=".github/readme/bus-overview-light.png" width="100%" alt="Reference plate of the dma bus. Three USDC sources (an app wallet, a cold wallet, an exchange withdrawal) feed one transfer into a carbon port block engraved with the address 0xfE56dc0D8d4b825bD4F4B32D17e7c30579c5B230, a 45-byte EIP-1167 clone at CREATE2(PortFactory, keccak256(abi.encode(spec)), init). A red CancelTicket pin above it is checked as keccak256(secret) == cancelHash. Five staggered burst lanes, one per slice and intervalSec apart, run into the PoolManager.unlock() pillar. One rail carries bought tokens to the recipient, checked as balance difference at least minOutPerSlice; another carries every return (excess, cancel, refund, sweep, unused budget) to refundTo. Any address may call activate, burst and refund and is paid from feeBudgetTotal. The register lists PortFactory, PortRegistry, PortLens and Port.">
-</picture>
-
-## Anatomy of a 20-byte port
-
-An order is a `PublicOrderSpec`: the recipient of the tokens, the `refundTo` address for everything that comes back, the USDC principal and fee budget, the schedule (`slices`, `intervalSec`, `deadline`), a `cancelHash`, a `nonce`, and one to ten legs. Each leg names a token, its share of every slice in basis points, its floor `minOutPerSlice`, and the two pools of its route. `PortFactory` derives the address of the order without deploying anything:
-
-```text
-salt    = keccak256(abi.encode(spec))                                    # 480 + 288 × legs bytes hashed; 768 for one leg
-runtime = 363d3d373d3d3d363d73 ‖ Port ‖ 5af43d82803e903d91602b57fd5bf3   # 45 bytes, EIP-1167
-init    = 3d602d80600a3d3981f3 ‖ runtime                                 # 55 bytes
-port    = keccak256(0xff ‖ PortFactory ‖ salt ‖ keccak256(init))[12:]    # 20 bytes
-```
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/port-anatomy-dark.png">
-  <img src=".github/readme/port-anatomy-light.png" width="100%" alt="Byte map of the first mainnet order. Left: the 768 bytes of abi.encode(PublicOrderSpec) as 24 rows of 32 cells, one row per word, filled cells for non-zero bytes, with the offset, field and value of every word: recipient and refundTo 0xBDe4…14Ea, inputToken USDC, principalTotal 5.00 USDC, feeBudgetTotal, execFeePerSlice and cancelOrRefundFee 0.05 USDC each, slices 1, intervalSec 0, deadline 1797074224, cancelHash in red, nonce 1796987776, then one 288-byte leg: LiquidV, weightBps 10000, minOutPerSlice 5,663.66794, fee1 3000, tickSpacing1 60, hooks1 0x0, fee2 0x800000, tickSpacing2 200, hooks2 0x6b12…f8EC. Right: salt = keccak256 of those bytes, 0xfb10bdde…18cc5370; the 85-byte CREATE2 preimage 0xff, factory, salt, keccak256(init); the hash with its last 20 bytes kept; the port 0xfE56dc0D8d4b825bD4F4B32D17e7c30579c5B230. A dashed red line links the cancelHash row to the CancelTicket, a 32-byte cancelSecret kept by the user and never in the spec. Bottom: the 10-byte constructor prefix and the 45-byte runtime, split into calldatacopy and push20, the Port implementation address as the delegatecall target, and delegatecall with return or revert.">
-</picture>
-
-Every field is inside the hash. A later deadline, another floor, a new `nonce` or a different `refundTo` gives an unrelated address, so the address a wallet pays is the whole order and nothing else. The address stays an empty account until the order is activated or settled before activation; the clone deployed there is always the same 45 bytes.
-
-[PortSpecLib.sol · L55–L66](https://github.com/dma-run/dma/blob/main/contracts/src/PortSpecLib.sol#L55-L66)
+The factory hashes `abi.encode(spec)` for the CREATE2 salt. The 55-byte init code starts with a 10-byte prefix that returns the 45-byte clone. The address changes only with the spec, the factory or the `Port` implementation. [`predictPort`](contracts/rhc/src/PortFactory.sol#L56-L59) answers on chain, and [`computePort`](contracts/rhc/src/PortSpecLib.sol#L57-L60) is the whole derivation:
 
 ```solidity
-function cloneRuntime(address implementation) internal pure returns (bytes memory) {
-    return abi.encodePacked(hex"363d3d373d3d3d363d73", implementation, hex"5af43d82803e903d91602b57fd5bf3");
-}
-
-function cloneInit(address implementation) internal pure returns (bytes memory) {
-    return abi.encodePacked(hex"3d602d80600a3d3981f3", cloneRuntime(implementation));
-}
-
 function computePort(address factory, address implementation, bytes32 orderSalt) internal pure returns (address) {
     bytes32 hash = keccak256(abi.encodePacked(hex"ff", factory, orderSalt, keccak256(cloneInit(implementation))));
     return address(uint160(uint256(hash)));
 }
 ```
 
-`cancelHash` is the only trace of the cancel key in the order. The key itself, the 32-byte `cancelSecret` of a CancelTicket, stays with the user. The spec can be published, announced through `PortRegistry.announce(spec)` and handed to any keeper without giving anyone the power to stop it. `cancel(secret)` checks `keccak256(secret) == cancelHash`; even then the USDC it releases goes to `refundTo`.
-
-The factory computes the same address on chain. For the first mainnet order:
+`cast` gets the same bytes from the test vectors, offline:
 
 ```sh
-rpc=https://rpc.elysium.kinetiq.xyz
-spec='(0xBDe4F1E586Bd161024563e3D2373353B6a5F14Ea,0xBDe4F1E586Bd161024563e3D2373353B6a5F14Ea,0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65,5000000,50000,50000,50000,1,0,1797074224,0xd3f3ed83bf8307c1d56d758115b9c95e94e96b3cb7def2048e9a1630b4dde2c2,1796987776,[(0xd12609Ddb1CD18280C7C14fB2CB5091CFEa37f2D,10000,5663667940000000000000,3000,60,0x0000000000000000000000000000000000000000,8388608,200,0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC)])'
-cast call 0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011 \
-  "predictPort((address,address,address,uint128,uint128,uint128,uint128,uint8,uint32,uint64,bytes32,uint64,(address,uint16,uint128,uint24,int24,address,uint24,int24,address)[]))(address,bytes32)" \
-  "$spec" --rpc-url $rpc --rpc-headers "User-Agent: dma"
-# 0xfE56dc0D8d4b825bD4F4B32D17e7c30579c5B230
-# 0xfb10bddea2a6f73fa2657a07850c1a271d74ff2f16bc5e64b2e5749b18cc5370
+V=contracts/rhc/test/fixtures/orders.json
+SALT=$(cast keccak "$(jq -r '.vectors[0].encoded' $V)")
+cast create2 --deployer "$(jq -r .factory $V)" --salt "$SALT" \
+  --init-code-hash "$(jq -r .initHash $V)"
+jq -r '.vectors[0].port' $V
 ```
 
-## Lifecycle: fund, burst, halt
+```text
+0x218869d8838c158753569dB33352C2954B7b367e
+0x218869d8838c158753569dB33352C2954B7b367e
+```
 
+| Words | Fields | What they settle |
+|---|---|---|
+| 1–2 | `version`, `chainId` | `2` and `4663`. The same terms for any other chain hash to another address |
+| 3–5 | `recipient`, `refundTo`, `inputToken` | where bought tokens go, where every return goes, and USDG as the only input |
+| 6–10 | `minDepositTotal`, `maxDepositTotal`, `feeBudgetTotal`, `execFeePerSlice`, `cancelOrRefundFee` | the arrivals the port accepts and the most it can spend on callers |
+| 11–14 | `slices`, `stepDownBps`, `intervalSec`, `deadline` | how many buys, how far the cap drops on each, how long between them, and when buying stops |
+| 15–16 | `cancelHash`, `nonce` | the hash of a secret only the CancelTicket holds, and a number that separates equal orders |
+| 19–27 | `legs[0]` | token, weight, `maxPriceX36` and two pool keys. Each further leg adds nine words |
+
+The port has no code until someone calls the factory. USDG can sit at the address before that, and [`PortRegistry.announce`](contracts/rhc/src/PortRegistry.sol#L16-L21) publishes the spec so a keeper can find it. It moves nothing.
+
+## Price caps and the deposit window
+
+A price is raw USDG per raw token, scaled by 10³⁶. For a target of $p$ USDG per whole token with $d$ decimals:
+
+$$\text{maxPriceX36} = \left\lfloor \frac{p \cdot 10^{42}}{10^{d}} \right\rfloor$$
+
+Slice $i$ counts from zero. Its cap falls in equal steps from the first one, and a leg that spends $u$ raw USDG needs at least $r$ raw tokens back:
+
+$$\text{cap}_i = \left\lfloor \frac{\text{maxPriceX36} \cdot (10000 - i \cdot \text{stepDownBps})}{10000} \right\rfloor \qquad r_i = \left\lceil \frac{u \cdot 10^{36}}{\text{cap}_i} \right\rceil$$
+
+The cap rounds down and the requirement rounds up, so a filled slice pays $u / r \le \text{cap}_i / 10^{36}$ in exact integers. [`priceCap` and `requiredOut`](contracts/rhc/src/PortSpecLib.sol#L147-L155):
+
+```solidity
+function priceCap(uint256 initial, uint256 index, uint256 step) internal pure returns (uint256) {
+    uint256 factor = BPS - index * step;
+    return (initial / BPS) * factor + (initial % BPS) * factor / BPS;
+}
+
+function requiredOut(uint256 input, uint256 initial, uint256 index, uint256 step) internal pure returns (uint256) {
+    // A validated leg spends 1..uint128.max. The scaled numerator fits in 248 bits.
+    return 1 + (input * 1e36 - 1) / priceCap(initial, index, step);
+}
+```
+
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/slice-ledger-dark.png">
-  <img src=".github/readme/slice-ledger-light.png" width="100%" alt="Above: one burst() as one PoolManager.unlock(). The port's slice goes through a USDC to HYPE pool (fee 3000, tick 60), then splits into three legs, HYPE to leg[0], leg[1] and leg[2], each through its own fee2, tick2 and hooks2. Each leg passes a floor gate measured as the recipient's balance difference against minOutPerSlice before tokens arrive; then sync(USDC), the slice transfer and settle(), the keeper fee, and done + 1. A side panel shows one leg below its floor: revert BelowFloor(), the whole unlock unwinds, 0 wei of USDC moved, no fee paid, done unchanged, and the slice waits for a later burst(). Below: feeBudgetTotal at least max(n·e, (n−1)·e + c) and a ledger for 25.25 USDC, five slices of 5.00 and e = c = 0.05, cancelled after k slices: 0/5 gives 0.00 + 0.05 + 25.20, 1/5 gives 5.00 + 0.10 + 20.15, 2/5 gives 10.00 + 0.15 + 15.10, 3/5 gives 15.00 + 0.20 + 10.05, 4/5 gives 20.00 + 0.25 + 5.00 with the budget fully used, and 5/5 completed gives 25.00 + 0.25 + 0.00, each summing to 25.25: bought, keeper fees, and back to refundTo.">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dma-cap-n-dark.png">
+  <img src=".github/readme/dma-cap-n-light.png" width="100%" alt="CAP-N, a three-rung NVDA order recorded on a fork. Top: a deposit window from 297.15 to 300.15 USDG. 299.60 arrived, the fee budget takes 0.15 and the remaining activePrincipal of 299.45 splits into inputs of 99.816666, 99.816666 and 99.816668. Middle: three channels cut down from caps of 133.9900, 131.3102 and 128.6304 USDG per NVDA, 200 bps apart. The first rung paid 133.8231 and received 0.745885246790 against 0.744956086275 required. The second paid 131.0194 and received 0.761846576388 against 0.760159271709. The third stays empty: the market stands at 131.2572, above its cap, and burst() reverts BelowFloor. Bottom: after cancel, 199.633332 bought plus 0.15 for three calls plus 99.816668 to refundTo equals 299.60.">
 </picture>
+</p>
 
-| State before | Call | Who may call | State after | Reverts |
-|---|---|---|---|---|
-| no code, or `IDLE` | `PortFactory.activate(spec)` | anyone | `ACTIVE` | `InvalidSpec` `BudgetTooSmall` `ZeroMinOut` `DuplicateLegToken` `Ended` `LatchMissing` `Underfunded` |
-| `ACTIVE` | `Port.burst()` | anyone | `ACTIVE`; `COMPLETED` after the last slice | `Ended` `NotDue` `BelowFloor` |
-| no code, `IDLE` or `ACTIVE` | `cancel(secret)` | whoever holds the CancelTicket | `CANCELLED` | `BadSecret` `Ended` |
-| no code, `IDLE` or `ACTIVE` | `refund()` | anyone, once `deadline` has passed | `REFUNDED` | `DeadlineNotReached` `Ended` |
-| any | `sweep(token)` | anyone | unchanged | `SweepNotAllowed` |
+The same order in raw units, as the receipts hold it:
 
-`activate` checks the spec, the deadline and the `$DMA` latch, requires a USDC balance of at least `principalTotal + feeBudgetTotal`, deploys the clone with CREATE2 and sends any excess straight to `refundTo` (`PortActivated` records the whole spec and the excess). A spec announced beforehand is not required: the activation event carries the order on its own.
-
-`burst()` spends one slice, `principalTotal / slices` USDC, and the last slice takes the remainder. The first slice is due at activation, every later one at `lastBurstAt + intervalSec`, so a slice held back by its floor pushes the rest back instead of letting them bunch up. The caller receives `execFeePerSlice`; after the last slice any USDC left in the port goes to `refundTo`.
-
-`cancel` and `refund` close an `IDLE` or `ACTIVE` port. The caller receives `cancelOrRefundFee`; everything else in the port goes to `refundTo`. Before activation the fee is capped by the fee budget and by what the port holds, so cancelling an unfunded address costs nothing and seals it against a late activation. `PortFactory.cancel`, `refund` and `sweep` deploy the clone first when the address has no code yet.
-
-`sweep` sends any token, or native HYPE with `address(0)`, to `refundTo` without a fee. USDC is refused while the order is `ACTIVE`, and in an `IDLE` port whose spec is valid and whose balance covers the order; there the way out is `cancel` or, after the deadline, `refund`.
-
-[Port.sol · L108–L115](https://github.com/dma-run/dma/blob/main/contracts/src/Port.sol#L108-L115)
-
-```solidity
-if (status != Status.ACTIVE || block.timestamp >= order.deadline) revert Ended();
-if (done != 0 && block.timestamp < uint256(lastBurstAt) + order.intervalSec) revert NotDue();
-
-uint256 amount = PortSpecLib.slicePrincipal(order.principalTotal, order.slices, done);
-uint8 slice = ++done;
-lastBurstAt = uint64(block.timestamp);
-bool finalSlice = slice == order.slices;
-if (finalSlice) status = Status.COMPLETED;
-```
-
-The fee budget is fixed before any USDC moves. `PortSpecLib` rejects a spec unless
-
-$$\text{feeBudgetTotal} \ge \max\big(n \cdot e,\ (n-1)\cdot e + c\big)$$
-
-with `n = slices`, `e = execFeePerSlice` and `c = cancelOrRefundFee`: the budget pays every slice of a completed order, or every slice but the last plus one cancel or refund. Keeper pay comes only from this budget, never from the principal. With the defaults of the MCP server (`e = c = 0.05 USDC`), an order of five slices of 5.00 USDC takes exactly 25.25 USDC:
-
-| Stopped after | Bought | Keeper fees | Back to `refundTo` | Total |
+| Slice | Input | Cap, X36 | Required | Received |
 |---|---:|---:|---:|---:|
-| 0 of 5, cancel | 0.00 | 0.05 | 25.20 | 25.25 |
-| 1 of 5, cancel | 5.00 | 0.10 | 20.15 | 25.25 |
-| 2 of 5, cancel | 10.00 | 0.15 | 15.10 | 25.25 |
-| 3 of 5, cancel | 15.00 | 0.20 | 10.05 | 25.25 |
-| 4 of 5, cancel | 20.00 | 0.25 | 5.00 | 25.25 |
-| 5 of 5, completed | 25.00 | 0.25 | 0.00 | 25.25 |
+| 0 | `99816666` | `133990000000000000000000000` | `744956086275095157` | `745885246790478286` |
+| 1 | `99816666` | `131310200000000000000000000` | `760159271709280772` | `761846576388606076` |
+| 2 | `99816668` | `128630400000000000000000000` | `775995938751648133` | none |
 
-The fourth row is where both terms of the bound are equal and the budget is used up. `ElysiumForkTest` runs the third row against the real PoolManager on a fork and asserts 10.00 to the PoolManager, 0.15 to the keeper and 15.10 to `refundTo`. Integer division never strands a unit: the last slice takes the remainder of `principalTotal / slices`, and inside a slice the last leg takes what the other legs' `weightBps` shares leave.
+Slice 0 ran inside `activateAndBurst` for 615,021 gas and slice 1 inside `burst` for 215,122. Slice 2 was quoted `760466384163255368`, so `burst` reverts with `0x4e7e2916` and the deposit stays.
 
-[PortSpecLib.sol · L80–L87](https://github.com/dma-run/dma/blob/main/contracts/src/PortSpecLib.sol#L80-L87)
+**The window.** [`activate`](contracts/rhc/src/PortFactory.sol#L61-L82) reads the port's balance once. Below `minDepositTotal` it reverts `Underfunded`. Above `maxDepositTotal` it sends the excess to `refundTo` in the same call. In between it fixes `activePrincipal = balance − feeBudgetTotal`, and that number never changes again. A withdrawal that arrives a few cents short still activates at the same caps if it meets the minimum.
 
-```solidity
-function slicePrincipal(uint256 principal, uint256 slices, uint256 index) internal pure returns (uint256) {
-    uint256 base = principal / slices;
-    return index == slices - 1 ? principal - base * index : base;
-}
+**The budget.** With $n$ slices, $e$ per slice and $c$ for a cancel or a refund, a spec is valid only if
 
-function weightedAmount(uint256 slice, uint256 weight) internal pure returns (uint256) {
-    return slice * weight / BPS;
-}
-```
+$$\text{feeBudgetTotal} \ge \max(n \cdot e,\ (n - 1) \cdot e + c)$$
 
-The first order on mainnet was one slice and one leg: 5.00 USDC into LiquidV through a dynamic-fee hook pool, with a 0.05 USDC budget.
+That covers the two longest ways an order can run, so callers are paid from the budget and the principal goes to swaps or back.
 
-| Step | Transaction | Block | Gas used |
-|---|---|---:|---:|
-| USDC transfer from an app wallet to the port, exactly 5.05 | `0x7492cfcf3b58e8f005d2a13f62f6dcb0ddf51b7c96ad1ebe0857b8ee511c64e7` | 22,382,807 | 61,556 |
-| `PortRegistry.announce(spec)` | `0x91c36dacab9ec05165a0aae6229b7419e728886baabd09b3ea095a6104b1676e` | 22,384,167 | 53,015 |
-| `activate` and the first `burst` in one keeper transaction | `0x1aec39fbd81369f617271892a8160f5e055f9369f7f48e7e9e87455fbee85cca` | 22,384,237 | 662,085 |
+**The remainders.** [`slicePrincipal`](contracts/rhc/src/PortSpecLib.sol#L137-L140) gives every slice `⌊principal / n⌋` and the last one whatever is left. Each leg except the last gets `⌊slice × weightBps / 10,000⌋`. The last leg gets the remainder. No unit stays behind.
 
-In that last transaction 5.00 USDC went to the PoolManager, 0.05 USDC to the keeper, and 5,786.900538897921392894 LiquidV to the recipient against a floor of 5,663.66794. The port ended `COMPLETED` with no USDC left:
+**The schedule.** `stepDownBps` is at most 2,000 and `(n − 1) × stepDownBps` must stay under 10,000. With more than one slice, either the step is at least 50 bps or `intervalSec` is at least 60. A ladder may therefore run with no interval, several rungs in one block, each in its own `burst()`.
 
-```sh
-cast call 0x9A5c94E17292Fe3af273c185427Cad4d5Cee2fdb \
-  "getPortsBatch(address[])((address,bool,uint8,uint8,uint8,uint256,uint64,uint64,uint64,address,address)[])" \
-  "[0xfE56dc0D8d4b825bD4F4B32D17e7c30579c5B230]" --rpc-url $rpc --rpc-headers "User-Agent: dma"
-# port, isPort, status, done, slices, usdcBalance, nextDueAt, deadline, lastBurstAt, recipient, refundTo
-# [(0xfE56dc0D8d4b825bD4F4B32D17e7c30579c5B230, true, 2, 1, 1, 0, 0, 1797074224, 1796988482, 0xBDe4F1E586Bd161024563e3D2373353B6a5F14Ea, 0xBDe4F1E586Bd161024563e3D2373353B6a5F14Ea)]
-```
+## Inside one unlock
 
-## On-chain invariants (source excerpts)
+`burst()` opens a single [`PoolManager.unlock`](contracts/rhc/src/Port.sol#L142-L162), swaps every leg, sends each token from the pool to the recipient and pays the manager the slice's USDG at the end.
 
-The fee bound above, as `PortSpecLib` checks it for `announce` and `activate`:
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dma-unlock-dark.png">
+  <img src=".github/readme/dma-unlock-light.png" width="100%" alt="UNLOCK, one recorded slice of 5.00 USDG across three legs. The port sends 2.50 into USDG to NVDA in one hop, where USDG is currency0. It sends 1.50 through USDG to ETH and then ETH to WEIGHTS, where address zero is currency0 in both pools. It sends 1.00 into USDG to SPY in one hop, where USDG is currency1. Each leg's net receipt is checked against its floor and all three clear it by 2.04 percent: 0.019684684672 NVDA, 80.56085120464 WEIGHTS and 0.001454207936 SPY. The tokens go straight to the recipient. The port settles 5.00 USDG once, after the last leg. A leg under its floor reverts BelowFloor and every swap is undone with it.">
+</picture>
+</p>
 
-[PortSpecLib.sol · L103–L105](https://github.com/dma-run/dma/blob/main/contracts/src/PortSpecLib.sol#L103-L105)
+`tickSpacing1` chooses the path of a leg:
+
+| `tickSpacing1` | Path | Pool keys |
+|---|---|---|
+| `0` | USDG → token | one, from `fee2`, `tickSpacing2`, `hooks2`. `fee1` and `hooks1` must be zero |
+| above `0` | USDG → ETH → token | two. ETH is native, `address(0)`, and never leaves the manager |
+
+[`_swap`](contracts/rhc/src/Port.sol#L184-L204) compares the two addresses to order the key and to set `zeroForOne`. USDG sorts below NVDA and above SPY, so both directions appear in the plate. The whole input must be consumed. A partial fill reverts.
+
+A key with `fee = 0` is valid, and the hook in it may still charge for the swap. Pools opened by Pons V3 work that way. `V4Quoter` already reports the output after that cost, and so does the port's own check, which compares the recipient's balance before and after ([`_swapLeg`](contracts/rhc/src/Port.sol#L164-L182)):
 
 ```solidity
-if (budget < slices * executionFee || budget < (slices - 1) * executionFee + spec.cancelOrRefundFee) {
-    return BudgetTooSmall.selector;
-}
+uint256 beforeBalance = IERC20(token).balanceOf(recipient);
+manager.take(token, recipient, output);
+uint256 afterBalance = IERC20(token).balanceOf(recipient);
+if (afterBalance < beforeBalance) revert BelowFloor();
+received = afterBalance - beforeBalance;
+if (received < need) revert BelowFloor();
 ```
 
-The `$DMA` latch is read once, at activation, and only for an order with more than one slice or more than one leg:
+### The latch
 
-[PortFactory.sol · L61–L66](https://github.com/dma-run/dma/blob/main/contracts/src/PortFactory.sol#L61-L66)
+An order with one slice and one leg never reads `$DMA`. A ladder, a schedule or a basket is checked once, inside [`activate`](contracts/rhc/src/PortFactory.sol#L71-L76):
 
 ```solidity
 if (PortSpecLib.latchRequired(spec)) {
@@ -181,176 +157,150 @@ if (PortSpecLib.latchRequired(spec)) {
 }
 ```
 
-One slice and one leg, cancel, refund and sweep never read `$DMA`. An order with 2–24 slices or 2–10 legs activates only if `token()` is set and the recipient holds at least `latchThreshold`, 500,000 `$DMA` (fixed in the constructor), at that moment. No later call reads the token, so the order runs to its end whatever the balance does afterwards. The contracts never move `$DMA`: they read one balance, and that is the token's whole part in them. Nothing is paid to holders, nothing is bought back or burned, and no operator subsidy rides on it.
+The order then runs to its end on that one read, whatever the balance does later. Cancel, refund and sweep never look.
 
-Each leg is measured where it lands. The tokens are taken straight to the recipient, and the floor is checked on the recipient's balance difference, so a token that charges on transfer counts at what actually arrived:
+This factory has no token linked: `token()` is zero. An order with one slice and one leg runs as it is. A ladder, schedule or basket reverts `LatchMissing` at activation, and its deposit can still be cancelled or refunded.
 
-[Port.sol · L170–L175](https://github.com/dma-run/dma/blob/main/contracts/src/Port.sol#L170-L175)
+### Status
 
-```solidity
-uint256 beforeBalance = IERC20(token).balanceOf(recipient);
-manager.take(token, recipient, uint128(tokenOut));
-uint256 afterBalance = IERC20(token).balanceOf(recipient);
-if (afterBalance < beforeBalance) revert BelowFloor();
-received = afterBalance - beforeBalance;
-if (received < leg.minOutPerSlice) revert BelowFloor();
-```
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dma-status-dark.png">
+  <img src=".github/readme/dma-status-light.png" width="100%" alt="STATUS, the states of a port. An address with no code goes to ACTIVE through activate, or to IDLE when a settlement call has to make the clone first. IDLE can also activate. From ACTIVE, each burst loops back to ACTIVE, once per slice, and the last burst leads to COMPLETED. Cancel, which needs the secret, leads from IDLE or ACTIVE to CANCELLED. Refund, open to anyone from the deadline, leads from IDLE or ACTIVE to REFUNDED. Money has three destinations: the recipient gets bought tokens and nothing else, refundTo gets every other unit that leaves, and the caller gets the fee the spec fixed. Sweeping USDG is closed while ACTIVE. Other tokens and ETH can be swept to refundTo in any state.">
+</picture>
+</p>
 
-Closing a port splits its balance between the caller's fee and `refundTo`, and nowhere else:
+| Call | Who | When | USDG moves |
+|---|---|---|---|
+| `PortFactory.activate(spec)` | anyone | before the deadline, deposit at least `minDepositTotal`, latch met | excess to `refundTo` |
+| `Port.burst()` | anyone | `ACTIVE`, due, before the deadline | the slice to `PoolManager`, `execFeePerSlice` to the caller. The last slice also clears the rest to `refundTo` |
+| `PortFactory.cancel(spec, secret)` | whoever holds the secret | until the order ends | `cancelOrRefundFee` to the caller, the rest to `refundTo` |
+| `PortFactory.refund(spec)` | anyone | from the deadline | the same |
+| `PortFactory.sweep(spec, asset)` | depends on the balance | any state for other assets, never for USDG while `ACTIVE` | all of it to `refundTo`, no fee |
 
-[Port.sol · L219–L226](https://github.com/dma-run/dma/blob/main/contracts/src/Port.sol#L219-L226)
+`cancel`, `refund` and `sweep` work on an address that has no code yet. The factory makes the clone first, then settles it. An idle order holding no more than `cancelOrRefundFee` pays no fee at all. Until the deadline, a deposit above that fee but short of the window can be swept only by `refundTo`, so nobody can send it back while you are topping it up.
 
-```solidity
-uint256 fee = order.cancelOrRefundFee;
-if (previous == Status.IDLE) {
-    if (fee > order.feeBudgetTotal) fee = order.feeBudgetTotal;
-    if (fee > balance) fee = balance;
-}
-uint256 returned = balance - fee;
-TokenTransfer.send(usdc, caller, fee);
-TokenTransfer.send(usdc, order.refundTo, returned);
-```
+## Five runtimes, rebuilt
 
-USDC can leave an active order only through a burst, a cancel or a refund:
+| Contract | Address | Runtime | Source |
+|---|---|---:|---|
+| `PortFactory` | [`0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2`](https://robin.etherscan.io/address/0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2) | 6,981 B | [`PortFactory.sol`](contracts/rhc/src/PortFactory.sol) |
+| `Port` | [`0x3ea7D50D1c639137c60b7816aa48aAFc1Fa058af`](https://robin.etherscan.io/address/0x3ea7D50D1c639137c60b7816aa48aAFc1Fa058af) | 11,994 B | [`Port.sol`](contracts/rhc/src/Port.sol), the code every clone runs |
+| `PortRegistry` | [`0x03Db886839305D3cee0fbCDe01ad17B96Ea2bbAc`](https://robin.etherscan.io/address/0x03Db886839305D3cee0fbCDe01ad17B96Ea2bbAc) | 3,974 B | [`PortRegistry.sol`](contracts/rhc/src/PortRegistry.sol) |
+| `PortLens` | [`0x88cB4Ef5009C216C12154E053C95E14e62Fabe11`](https://robin.etherscan.io/address/0x88cB4Ef5009C216C12154E053C95E14e62Fabe11) | 12,302 B | [`PortLens.sol`](contracts/rhc/src/PortLens.sol), reads only |
+| `KeeperExecutor` | [`0xA88D57735cB488921745c2c8b8276da10A1c5d5c`](https://robin.etherscan.io/address/0xA88D57735cB488921745c2c8b8276da10A1c5d5c) | 2,480 B | [`KeeperExecutor.sol`](contracts/rhc/src/KeeperExecutor.sol), one keeper's own |
 
-[Port.sol · L233–L236](https://github.com/dma-run/dma/blob/main/contracts/src/Port.sol#L233-L236)
-
-```solidity
-if (asset == usdc && status == Status.ACTIVE) revert SweepNotAllowed();
-
-uint256 amount = asset == address(0) ? address(this).balance : IERC20(asset).balanceOf(address(this));
-if (asset == usdc && status == Status.IDLE && specValid && amount >= requiredTotal) revert SweepNotAllowed();
-```
-
-The token is set once. The setter clears itself in the same call:
-
-[PortFactory.sol · L41–L46](https://github.com/dma-run/dma/blob/main/contracts/src/PortFactory.sol#L41-L46)
-
-```solidity
-function _setToken(address token_) private {
-    if (token_ == address(0) || token_ == usdc || token_.code.length == 0) revert InvalidToken();
-    token = token_;
-    tokenSetter = address(0);
-    emit TokenSet(token_);
-}
-```
-
-## Deployed addresses
-
-Elysium `99901`, created up to block `22347567`. All four contracts are exact matches on Sourcify, creation and runtime bytecode both.
-
-| Contract | Address |
-|---|---|
-| `PortFactory` | [`0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011`](https://repo.sourcify.dev/99901/0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011) |
-| `Port`, the implementation every clone delegates to | [`0x93995bd8B4fE34c9aeB27ecC6A31a611C4004837`](https://repo.sourcify.dev/99901/0x93995bd8B4fE34c9aeB27ecC6A31a611C4004837) |
-| `PortRegistry` | [`0xC5B286b32a6F1EA9465729C1eF828B8698fD0666`](https://repo.sourcify.dev/99901/0xC5B286b32a6F1EA9465729C1eF828B8698fD0666) |
-| `PortLens` | [`0x9A5c94E17292Fe3af273c185427Cad4d5Cee2fdb`](https://repo.sourcify.dev/99901/0x9A5c94E17292Fe3af273c185427Cad4d5Cee2fdb) |
+Deployed from block `142,079,140`. [`deployment.json`](deployment.json) holds these addresses with their code hashes, and its ID is the SHA-256 of the other fields:
 
 ```text
-created by   PortFactory and Port (CREATE, nonce 1)   0x298da4c01ec925bff196f28ae95c7986facf8724f7e329c3e42378d4bed1f738
-             PortRegistry                             0x74b26c34f469781d47b88b93cc602f15a333fc7e6a15c85f7217e55da6d585ac
-             PortLens                                 0x8b70bdeb1432cdda8da50dc9b2e7d1126cf87e045186b91b911d7a6ea3c429d8
-arguments    PortFactory    0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65, 0xe2e105d3f7209a9da11f83ccf3e7398a753823f1, 0x0000000000000000000000000000000000000000, 500000000000000000000000
-             Port           0x54171ad0feabf717137d7b4033e5faab477aa011, 0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65, 0xe2e105d3f7209a9da11f83ccf3e7398a753823f1
-             PortRegistry   0x54171ad0feabf717137d7b4033e5faab477aa011
-             PortLens       0x54171ad0feabf717137d7b4033e5faab477aa011
+0xed63f54dbf688080b8bd5ebd3d54f2672fc15e33ab56ad608a114021d479f5ae
 ```
 
-| Outside contract | Address |
-|---|---|
-| USDC (6 decimals), the only input token | `0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65` |
-| Uniswap v4 `PoolManager` | `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1` |
-
-`token()` returns the zero address and the deployer still holds `tokenSetter`. Orders of one slice and one leg, cancels, refunds and sweeps work today. `activate` of an order with more than one slice or leg reverts `LatchMissing` until `setToken` is called once; that call writes `token` and sets `tokenSetter` to the zero address.
-
-## Agent & keeper tooling
-
-`mcp/` is an MCP server for agents: it lists routes, quotes floors through the V4Quoter, compiles a port and its CancelTicket, reads a port's state, and builds an unsigned cancel call. It holds no keys and sends no transactions. [mcp/README.md](mcp/README.md) has the client setup and every tool's inputs.
+[`verify_bytes.py`](contracts/rhc/script/verify_bytes.py) compiles the nine source files, writes each contract's immutables into the offsets the compiler reports, and compares the result with `eth_getCode`, metadata included. It also checks the code of USDG, `PoolManager`, `StateView`, `V4Quoter` and `Multicall3`, and reads every link between the contracts at one block. It needs Python 3.11 and solc 0.8.30, and it only sends reads:
 
 ```sh
-npx -y @dma-run/mcp init      # MCP client configuration for Claude Code, Claude Desktop, Cursor and Codex
-npx -y @dma-run/mcp doctor    # chain id, the four contracts, the route data
+pip install -r contracts/rhc/script/requirements.txt
+python3 contracts/rhc/script/verify_bytes.py \
+  --deployment deployment.json \
+  --deployment-id 0xed63f54dbf688080b8bd5ebd3d54f2672fc15e33ab56ad608a114021d479f5ae \
+  --rpc https://rpc.mainnet.chain.robinhood.com --solc solc
 ```
 
-From a checkout, with Node 20 or later:
+It exits 0 only if all checks pass. On failure it exits 1 and reports the reason. For a runtime mismatch, `firstDifference` is the zero-based offset of the first differing byte.
+
+Four reads by hand. `getPortsBatch` answers for each address with its deployed and isPort flags, status, done, slices, USDG balance, principal, next due time, deadline, last burst, recipient and `refundTo`:
 
 ```sh
-jq '{chainId, factory: .addresses.PortFactory, impl: .addresses.Port, registry: .addresses.PortRegistry, lens: .addresses.PortLens}' \
-  contracts/deployments/99901.json > /tmp/dma-deployment.json
-cd mcp && npm ci && npm run build
-DMA_DEPLOYMENT=/tmp/dma-deployment.json node dist/server.js doctor
+RPC=https://rpc.mainnet.chain.robinhood.com
+cast call 0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2 'token()(address)' --rpc-url $RPC
+cast call 0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2 'tokenSetter()(address)' --rpc-url $RPC
+cast call 0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2 'latchThreshold()(uint256)' --rpc-url $RPC
+ROW='(address,bool,bool,uint8,uint8,uint8,uint256,uint128,uint64,uint64,uint64,address,address)'
+cast call 0x88cB4Ef5009C216C12154E053C95E14e62Fabe11 "getPortsBatch(address[])(${ROW}[])" \
+  '[0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2]' --rpc-url $RPC
 ```
 
-`activate`, `burst` and `refund` have no caller check, so any address can run a keeper. `keeper/` is one: every 15 seconds it reads `PortAnnounced`, `PortActivated` and USDC transfers, picks the due calls through `PortLens`, simulates each one first, and sends a call only when its fee covers the gas with a 10% margin. It activates through `KeeperExecutor`, a contract owned by the keeper's own address that runs `activate` and the first `burst` in one transaction, so the first slice of a funded order fills in the block it is activated. [keeper/README.md](keeper/README.md) covers setup and sending.
+The last one passes the factory itself, so `isPort` comes back `false`. Put a port there to read an order.
+
+### Tests
 
 ```sh
-pip install --require-hashes -r keeper/requirements.txt
-(cd keeper && forge build)
-python3 -m keeper plan --state keeper-state --deployment contracts/deployments/99901.json \
-  --sender "$KEEPER" --executor "$EXECUTOR"     # one cycle: prints the calls it would send, sends nothing
-```
-
-## Reproduce and verify
-
-The tests run from `contracts/` after the pinned dependencies are installed (forge-std and OpenZeppelin at fixed commits, each tree checked against its SHA-256):
-
-```sh
-contracts/script/install-deps.sh
-cd contracts
-forge build
-forge test --no-match-contract ElysiumForkTest
-# 5 suites, 43 tests passed
-forge test --match-contract ElysiumForkTest --fork-url https://rpc.elysium.kinetiq.xyz --fork-block-number 18811000
-# 2 tests passed: plain and dynamic-fee hook routes, the 2-of-5 cancel row, 3- and 10-leg baskets, a slice waiting on its floor, refund and sweep
-```
-
-The fork test is pinned to block 18,811,000 because it asserts floor refusals against the pool prices of that block.
-
-From the repository root, after `forge build`, the deployed bytes are compared with this checkout: creation input from each creation transaction, runtime code with the immutables filled in, and the constructor arguments in the deployment record.
-
-```sh
-python3 contracts/script/verify_bytes.py --deployment contracts/deployments/99901.json --rpc-url https://rpc.elysium.kinetiq.xyz
+mkdir -p contracts/lib/forge-std contracts/lib/openzeppelin-contracts
+curl -sL https://github.com/foundry-rs/forge-std/archive/refs/tags/v1.13.0.tar.gz \
+  | tar -xz --strip-components=1 -C contracts/lib/forge-std
+curl -sL https://github.com/OpenZeppelin/openzeppelin-contracts/archive/refs/tags/v5.5.0.tar.gz \
+  | tar -xz --strip-components=1 -C contracts/lib/openzeppelin-contracts
+cd contracts/rhc
+forge test --no-match-path 'test/fork/*' --fuzz-seed 0x4663
 ```
 
 ```text
-PASS Elysium 99901 deployment bytes
-token() 0x0000000000000000000000000000000000000000  tokenSetter() 0x8990db00d556506e25514d9ebca70e7dbdbb951c
-PortFactory 18543 creation bytes, 6507 runtime bytes; immutables usdc, poolManager, portImpl, latchThreshold
-PortRegistry 3643 creation bytes, 3480 runtime bytes; immutables portFactory
-PortLens 10211 creation bytes, 9949 runtime bytes; immutables factory
-Port 10941 runtime bytes; immutables factory, usdc, poolManager
+Ran 9 test suites in 4.74s (8.69s CPU time): 42 tests passed, 0 failed, 0 skipped (42 total tests)
 ```
 
-`--port <address>` adds one line, `Port clone 45 runtime bytes`, when the code at that address is exactly the clone of this `Port`.
-
-The factory's own settings, read directly:
+The invariant run makes 4,096 calls, and after each one it compares every deposit with what was bought, paid, returned and left in the port. Ten more tests run against the real pools on a pinned Robinhood Chain fork: NVDA, SPY and MU in one hop, WEIGHTS in two, a mixed basket, a ladder with a cancel, and three `fee = 0` hook pools. They need the public RPC and the Python packages above. If that RPC drops a read the run stops with an error, and you can start it again:
 
 ```sh
-rpc=https://rpc.elysium.kinetiq.xyz
-cast call 0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011 "token()(address)" --rpc-url $rpc --rpc-headers "User-Agent: dma"
-cast call 0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011 "tokenSetter()(address)" --rpc-url $rpc --rpc-headers "User-Agent: dma"
-cast call 0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011 "latchThreshold()(uint256)" --rpc-url $rpc --rpc-headers "User-Agent: dma"
-# 500000000000000000000000 [5e23]
-cast call 0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011 "portImpl()(address)" --rpc-url $rpc --rpc-headers "User-Agent: dma"
+python3 script/fork.py --fresh
+cd ../..
 ```
 
-The public RPC answers over IPv4 and expects a `User-Agent` header. Where IPv6 is preferred and stalls, `curl -4` reads the same slot:
+## Keepers and agents
+
+Anyone may run an order. `activate` and `burst` take no permission, and each burst pays its caller `execFeePerSlice` in USDG. `KeeperExecutor` is the version for one keeper: [`activateAndBurst`](contracts/rhc/src/KeeperExecutor.sol#L27-L34) starts an order and fills its first slice in a single transaction. If that slice is short of its floor, the activation and the clone roll back with it and the deposit waits where it was.
+
+[`keeper/rhc`](keeper/rhc) indexes announced ports and watches their pools:
 
 ```sh
-curl -4 -s -A dma -H 'Content-Type: application/json' $rpc \
-  -d '{"jsonrpc":"2.0","id":1,"method":"eth_call","params":[{"to":"0x54171Ad0FEaBf717137D7B4033e5fAaB477AA011","data":"0xfc0c546a"},"latest"]}'
+pip install -r keeper/rhc/requirements.txt
+python3 -m keeper.rhc run --deployment deployment.json --state ./keeper-state \
+  --rpc https://rpc.mainnet.chain.robinhood.com
 ```
 
-## Boundaries & security
+One `Multicall3` call reads every watched pool each 5 seconds. A port becomes a job when its price comes within 1.5% of the cap, or once a minute if a hook sets that pool's cost. The job is then simulated against current state, and it has to repay its gas 1.1 times over. `BelowFloor` sends a port back to watching, with no pause. Run like this, the keeper holds no key. It prints the call it would make:
 
-| Edge | What holds |
-|---|---|
-| Review | No paid third-party security review has been done. The evidence is the test suite above, the fork run, and the byte comparison against the deployed code. |
-| Control | `PortFactory` has two writable slots, `token` and `tokenSetter`, both written once by `setToken`. Every clone delegates to one `Port` implementation fixed at deployment, whose guarded functions answer only to the factory or to PoolManager. |
-| Floor | `minOutPerSlice` makes a slice revert when any leg would deliver less. It bounds each slice from below and says nothing about the price above that bound. |
-| Timing | A slice can run from `lastBurstAt + intervalSec` until `deadline`. Whether and when it runs depends on keepers; nothing in the contracts makes a call happen. |
-| Deadline | After `deadline`, `activate` and `burst` revert. The USDC stays in the port until someone calls `refund()`, and that caller is paid `cancelOrRefundFee`. |
-| CancelTicket | A lost ticket means no cancel: the order runs, or waits for the refund after its deadline. A leaked ticket lets someone stop the order early; the money still goes only to `refundTo`. |
-| Leg tokens | A token that charges on transfer counts at what the recipient received, so the slice reverts if that falls below the floor. A token that refuses transfers to the recipient makes every slice revert until the deadline. |
-| Wallet apps | Some wallet apps, fomo among them, may not show every ERC-20 a wallet holds. A bought token can be in the recipient wallet without appearing in such an app. |
-| License | MIT, in [LICENSE](LICENSE). |
+```json
+{"event":"decision","kind":"activate","done":0,"reason":"would_submit","backoff":false}
+```
+
+With `once` in place of `run` it makes a single pass and exits. `--send` signs and submits through the official RPC. It needs `--wallet`, `--pass-fd` and `--daily-wei`. `--submit-to-fork` does the same on a loopback fork.
+
+Gas, from receipts on a fork at block 139,077,397:
+
+| Call | Legs | Gas |
+|---|---:|---:|
+| `PortRegistry.announce` | 1 | 57,668 |
+| `PortRegistry.announce` | 10 | 180,893 |
+| `KeeperExecutor.activateAndBurst`, one hop | 1 | 688,297 |
+| `PortFactory.activate` | 1 | 457,290 |
+| `PortFactory.activate` | 10 | 1,346,671 |
+| `Port.burst`, one leg through ETH | 3 | 460,593 |
+| `Port.cancel`, after activation | 1 | 80,470 |
+| `PortFactory.cancel`, before activation | 1 | 458,101 |
+
+Agents get the same orders through [`mcp/rhc`](mcp/rhc), an MCP server with five tools. It compiles a spec and its port, quotes routes, traces a port and builds cancellation calldata. It keeps no key and sends nothing.
+
+## When a call reverts
+
+| Selector | Error | Where the USDG is | What moves it on |
+|---|---|---|---|
+| `0xe1a8ca9e` | `Underfunded` | at the port, short of `minDepositTotal` | send the difference, cancel, or sweep from `refundTo` |
+| `0x6439a2ab` | `LatchMissing` | at the port, not activated | `latchThreshold` raw units of `$DMA` at the recipient, or a cancel |
+| `0x4e7e2916` | `BelowFloor` | at the port, slice not counted, no fee paid | a better price before the deadline |
+| `0x47a2375f` | `NotDue` | at the port | `lastBurstAt + intervalSec` |
+| `0x66ec4ee6` | `DeadlineNotReached` | at the port | the deadline, or a cancel with the secret |
+| `0xe1dcd597` | `BadSecret` | at the port | the CancelTicket saved for this port |
+| `0x00b5509b` | `SweepNotAllowed` | at the port | `burst`, `cancel` or `refund`, depending on the state |
+| `0x477383f3` | `Ended` | at `refundTo`, or expired and waiting | `refund` after a deadline, `sweep` for a late arrival |
+| `0x9f85411f` | `InvalidSpec` | still yours if the port was never funded | a spec inside the limits above |
+
+Four things follow from the rules and are worth knowing before you fund a port.
+
+- A cap bounds the price. It does not set a time. A keeper reads pools every few seconds, so a quote can dip under a cap and recover between two reads, and a thin pool can leave a slice waiting until the deadline.
+- The check is on the net receipt. A token that charges on transfer counts that charge against its own floor, and a token that refuses the recipient stops every slice. The deposit then leaves by cancel or refund.
+- The secret becomes public when the cancel is sent. By then it can only end that one order, with the return going to the `refundTo` the spec already fixed. Even without the ticket, anyone can call `refund` at or after the deadline.
+- USDG that arrives after activation is never swapped. The last burst, a cancel or a refund returns it, and `sweep` returns whatever lands after the end.
+
+## License
+
+[MIT](LICENSE)
