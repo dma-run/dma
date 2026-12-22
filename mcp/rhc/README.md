@@ -1,6 +1,6 @@
 # @dma-run/mcp
 
-[![node 20+](https://img.shields.io/badge/node-20%2B-6B6860?style=flat-square&labelColor=24282B)](https://nodejs.org) [![license MIT](https://img.shields.io/badge/license-MIT-6B6860?style=flat-square&labelColor=24282B)](https://github.com/dma-run/dma/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/%40dma-run%2Fmcp?label=npm&style=flat-square&labelColor=24282B&color=1447E6)](https://www.npmjs.com/package/@dma-run/mcp) [![node 20+](https://img.shields.io/badge/node-20%2B-6B6860?style=flat-square&labelColor=24282B)](https://nodejs.org) [![license MIT](https://img.shields.io/badge/license-MIT-6B6860?style=flat-square&labelColor=24282B)](https://github.com/dma-run/dma/blob/main/LICENSE)
 
 [dma](https://dma.run) keeps a buy order on Robinhood Chain at a 20-byte address made from the order's own terms. This server lets an agent find a pool, price it, compile an order into that address, follow it, and prepare its cancellation. It reads chain `4663` and answers. Announcing, funding and cancelling are yours to sign.
 
@@ -32,6 +32,35 @@ curl -s https://dma.run/data/market.json \
 
 The snapshot says which pools exist. Prices are asked again on chain at every quote and every compile, so an older file only misses newer pools. `dma_list_routes` marks quotes past their window with `stale: true`. Fetch the file again when you want the current list.
 
+## Register it
+
+```sh
+claude mcp add dma \
+  -e DMA_DEPLOYMENT="$PWD/deployment.json" -e DMA_DATA_FILE="$PWD/market.json" \
+  -- npx -y @dma-run/mcp@0.2.0
+
+codex mcp add dma \
+  --env DMA_DEPLOYMENT="$PWD/deployment.json" --env DMA_DATA_FILE="$PWD/market.json" \
+  -- npx -y @dma-run/mcp@0.2.0
+```
+
+For a client that keeps an `mcpServers` file:
+
+```json
+{
+  "mcpServers": {
+    "dma": {
+      "command": "npx",
+      "args": ["-y", "@dma-run/mcp@0.2.0"],
+      "env": {
+        "DMA_DEPLOYMENT": "/path/to/deployment.json",
+        "DMA_DATA_FILE": "/path/to/market.json"
+      }
+    }
+  }
+}
+```
+
 From a checkout of [dma-run/dma](https://github.com/dma-run/dma):
 
 ```sh
@@ -53,7 +82,7 @@ Speak to it directly to see the whole exchange. The `sleep` holds stdin open unt
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
     '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"dma_quote_route","arguments":{"token":"0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec","amount":"100"}}}'
   sleep 20 ) \
-  | DMA_DEPLOYMENT="$PWD/deployment.json" DMA_DATA_FILE="$PWD/market.json" node "$PWD/mcp/rhc/dist/server.js" \
+  | DMA_DEPLOYMENT="$PWD/deployment.json" DMA_DATA_FILE="$PWD/market.json" npx -y @dma-run/mcp@0.2.0 \
   | jq -c 'select(.id == 2).result.structuredContent | {amountOutRaw, kind: .route.kind, block: .head.block}'
 ```
 

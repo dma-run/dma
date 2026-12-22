@@ -3,6 +3,7 @@
 A buy order on Robinhood Chain that lives at the hash of its own terms: `PublicOrderSpecV2` fixes a price cap for every slice, the range of deposits it accepts, its deadline and both destinations. CREATE2 folds that struct into a 20-byte port, and one USDG transfer to the port arms it.
 
 [![sourcify](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsourcify.dev%2Fserver%2Fv2%2Fcontract%2F4663%2F0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2&query=%24.match&label=sourcify&style=flat-square&labelColor=24282B&color=1447E6)](https://repo.sourcify.dev/4663/0x5Bc3e9aC159E8a1B9b19CeF1eA664104340fDfC2)
+[![npm](https://img.shields.io/npm/v/%40dma-run%2Fmcp?label=%40dma-run%2Fmcp&style=flat-square&labelColor=24282B&color=1447E6)](https://www.npmjs.com/package/@dma-run/mcp)
 [![solc 0.8.30](https://img.shields.io/badge/solc-0.8.30-6B6860?style=flat-square&labelColor=24282B)](contracts/rhc/foundry.toml)
 [![license MIT](https://img.shields.io/badge/license-MIT-6B6860?style=flat-square&labelColor=24282B)](LICENSE)
 
@@ -279,6 +280,7 @@ Gas, from receipts on a fork at block 139,077,397:
 | `PortFactory.cancel`, before activation | 1 | 458,101 |
 
 Agents get the same orders through [`mcp/rhc`](mcp/rhc), an MCP server with five tools. It compiles a spec and its port, quotes routes, traces a port and builds cancellation calldata. It keeps no key and sends nothing.
+The package is [`@dma-run/mcp`](https://www.npmjs.com/package/@dma-run/mcp).
 
 ## When a call reverts
 
